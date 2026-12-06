@@ -20,7 +20,7 @@ to other Matrix homeservers.
   Cashier, performs native account suspension and cleanup, reconciles provider state with its
   read-only Dodo access, and reports discrepancies to the operator. It has no public HTTP API.
 - Cashier is the only service that connects directly to the billing database. Janitor uses
-  Cashier's private same-pod API for lifecycle state and due actions.
+  Cashier's private API for lifecycle state and due actions.
 - Media uses one S3-compatible object store as its durable authority. It is reachable only from the
   production and stage service VMs. Local disk is disposable upload staging and cache space only;
   completed media is not durably stored on either service host.
@@ -33,8 +33,9 @@ to other Matrix homeservers.
 End-to-end encryption is performed by Matrix clients. TeleCrypt's Synapse policy rejects room
 creation and message events that do not use Matrix end-to-end encryption. In an encrypted room,
 the homeserver stores and relays ciphertext; it does not receive the plaintext or the client-held
-encryption keys. The server can see file and folder names and the hierarchy needed to traverse
-the Matrix Space; clients encrypt file contents before upload.
+encryption keys. Official Storage clients encrypt file and folder names in Matrix room metadata
+and encrypt file contents before upload. The server sees opaque media IDs, room membership, the
+folder and room hierarchy, and event relationships.
 
 The service disables federation, remote-media caching, and URL-preview media storage. Eligible
 uploads are checked for account state and the 128 MiB per-file limit, written to the durable object
@@ -45,10 +46,9 @@ or an eligible plan change provides more space. Uploads already in flight may co
 Secure Backup stores encrypted key material server-side for device recovery; the Recovery Key
 remains client-held and is required to decrypt and restore that material on another device.
 
-Each component receives credentials for its assigned responsibilities. Service-to-service calls
-use private loopback within the shared pod, which is the internal trust boundary. Caddy exposes the
-intended public routes, including the signed Dodo payment webhook. A failed invariant stops the
-affected operation and is reported rather than silently converted into another state.
+Each component receives credentials for its assigned responsibilities. Administrative interfaces
+are private; the signed Dodo payment webhook is public. A failed invariant stops the affected
+operation and is reported rather than silently converted into another state.
 
 ## Current plans and limits
 
@@ -73,10 +73,12 @@ affected operation and is reported rather than silently converted into another s
   the database state retryable.
 - Users can export the Matrix data and media readable by their authenticated account and device.
   Encrypted events and media remain ciphertext unless the local client has the corresponding keys.
-- A new Free account is suspended after 48 hours without paid membership and removed after 30 days
-  suspended. Leaving a team or being detached from one grants the former plan for 14 days; after
-  that, suspension lasts 90 days before permanent removal. A successful provider refund suspends
-  the sponsor immediately; other members receive the same 14-day departure period.
+- A new Free account is suspended after 48 hours without paid membership. Leaving a team or
+  losing paid membership, including after a successful refund, grants each former member,
+  including the sponsor, 14 days of individual former-plan access. Without paid recovery, the
+  account is then suspended. Any account continuously suspended for unpaid status becomes eligible
+  for permanent removal after 90 days; a scheduled sweep performs removal when due. A refund
+  request or pending or failed refund does not start this grace period.
 - Suspended users can sign in to Plan and read/download retained files, but cannot message, join
   rooms or upload. Valid paid membership restores service without reattaching old memberships.
 
