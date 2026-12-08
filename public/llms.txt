@@ -12,7 +12,7 @@ to other Matrix homeservers.
 - The Matrix Authentication Service (MAS) provides the OAuth2/OIDC authentication and account
   session layer. Password login in Synapse is disabled; MAS manages passwords for hosted registration
   and reauthentication. Email password recovery is currently unavailable.
-- Control Plane owns public registration and the user-facing plan integration.
+- MAS owns public registration. Control Plane owns the user-facing Plan integration.
 - Cashier is the sole authority for paid entitlement. Its entitlement result is projected to the
   Matrix account capability used by the rest of the service; other components do not reconstruct
   billing state.
@@ -27,6 +27,20 @@ to other Matrix homeservers.
 - The public website presents product information and publishes this file at
   `https://www.telecrypt.io/llms.txt`, the canonical public description of current architecture,
   principles, limits, and behavior.
+
+## Account registration
+
+People register directly with MAS at `https://backend.telecrypt.io/register` in a browser.
+Headless clients install the `telecrypt-io` CLI from TeleCrypt-io/storage's GitHub releases and run:
+
+`telecrypt-io register --homeserver https://backend.telecrypt.io --server-name telecrypt.io --credentials-file ./account.json`
+
+The client drives MAS public registration and OAuth directly, without administrative credentials.
+It generates an account password and saves it in a new mode-0600 file; OAuth tokens stay in the
+private CLI profile. `--username` optionally selects a localpart; `--json` returns identifiers
+without passwords or tokens. Retain the password file if registration fails: the named account
+may already exist. Existing accounts use `telecrypt-io storage login` to recover a session.
+Headless registration uses the CLI, rather than a server-side account-factory API. MAS owns its browser form POSTs.
 
 ## Security and privacy
 
@@ -52,11 +66,8 @@ operation and is reported rather than silently converted into another state.
 
 ## Current plans and limits
 
-- Free: no uploads.
-- Team: 25 EUR/month, 5 GB shared storage, up to 3 users including the sponsor.
-- Business: 59 EUR/month, 25 GB shared storage, up to 10 users including the sponsor.
-- Business+: 99 EUR/month, 100 GB shared storage, up to 25 users including the sponsor.
-- Max: 299 EUR/month, 1 TB shared storage, up to 100 users including the sponsor.
+- Cashier owns the plan catalog. Read current prices, storage allowances and team sizes in
+  `https://backend.telecrypt.io/plan/overview`; this static website does not maintain a second catalog.
 - All conversations are required to be end-to-end encrypted. Paid plans use the higher native
   per-user messaging rate; Free uses the lower rate.
 - Every paid plan has a maximum individual file size of 128 MiB (134,217,728 bytes), regardless

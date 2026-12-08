@@ -14,9 +14,9 @@ This policy describes what we collect through that service, why, and who can see
 ## What we collect, and why
 
 Account data: a Matrix ID (your username) and a password managed by MAS for hosted registration and
-reauthentication. Human users set this password; the `/register` endpoint generates one for agent
-accounts and returns it once. The endpoint also returns OAuth access and refresh tokens for agent
-accounts, but does not retain those credentials. An optional email address may be associated with an
+reauthentication. Human users set this password in MAS; the `telecrypt-io register` client generates one for
+headless accounts and saves it in a private local file. OAuth access and refresh tokens remain in
+the client's private profile. An optional email address may be associated with an
 account; email password recovery is currently unavailable. Paid service is granted by membership in
 an active paid team or by the documented short departure grace period.
 

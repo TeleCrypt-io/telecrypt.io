@@ -1,101 +1,13 @@
 ---
-import { planUrl, plans } from "@/site-config";
+import { planUrl } from "@/site-config";
 ---
 
-<div class="plans" aria-label="TeleCrypt plans">
-	{plans.map((plan) => <article class="plan">
-		<div class="plan-head">
-			<h2 class="plan-name">{plan.name}</h2>
-			<p class="plan-price">{plan.price}</p>
-		</div>
-		<ul class="plan-list">
-			<li>End-to-end encrypted chats</li>
-			<li>{plan.storage}</li>
-			{plan.name !== "Free" && <li>128 MiB maximum per file</li>}
-			<li>{plan.members}</li>
-		</ul>
-		{plan.name === "Free" ? <span class="plan-link plan-link-muted">Included</span> : <a class="plan-link" href={planUrl}>Choose plan</a>}
-	</article>)}
+<div class="plans">
+	<p>Choose a plan for encrypted communication and shared file storage.</p>
+	<p>Plan shows the current prices, storage allowances and team sizes directly from Cashier's catalog.</p>
+	<p><a href={planUrl}>View plans and pricing</a></p>
 </div>
 
 <style>
-	.plans {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-		gap: 24px;
-		justify-content: center;
-		text-align: center;
-		width: min(100%, 1100px);
-		margin-inline: auto;
-	}
-	.plan {
-		padding: 18px 14px;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		max-width: 32ch;
-		border: 1px solid hsl(var(--theme-text) / 0.16);
-		border-radius: 4px;
-	}
-	.plan-head {
-		display: flex;
-		align-items: baseline;
-		justify-content: center;
-		gap: 14px;
-		margin: 0 0 12px;
-		flex-wrap: wrap;
-	}
-	.plan-name {
-		font-family: var(--font-sans);
-		font-size: clamp(22px, 2.8vw, 28px);
-		font-weight: 700;
-		letter-spacing: -0.03em;
-		color: hsl(var(--theme-text));
-		margin: 0;
-	}
-	.plan-price {
-		font-family: var(--font-sans);
-		font-size: clamp(22px, 2.8vw, 28px);
-		font-weight: 700;
-		letter-spacing: -0.03em;
-		font-variant-numeric: tabular-nums;
-		color: hsl(var(--theme-accent));
-		margin: 0;
-	}
-	.plan-list {
-		list-style: none;
-		padding: 0;
-		margin: 0 0 16px;
-		font-family: var(--font-sans);
-		font-size: 16px;
-		line-height: 1.55;
-		color: hsl(var(--theme-text) / 0.92);
-	}
-	.plan-list li {
-		margin: 0;
-	}
-	.plan-list li::before {
-		content: "· ";
-		color: hsl(var(--theme-accent));
-		font-weight: 700;
-	}
-	.plan-link {
-		display: inline-flex;
-		font-family: var(--font-sans);
-		font-size: 14px;
-		font-weight: 600;
-		color: hsl(var(--theme-bg));
-		background: hsl(var(--theme-accent));
-		padding: 10px 18px;
-		border-radius: 3px;
-		transition: background-color 0.2s ease;
-	}
-	.plan-link:hover {
-		background: hsl(14deg 100% 72%);
-	}
-	.plan-link-muted {
-		color: hsl(var(--theme-text) / 0.72);
-		background: transparent;
-		border: 1px solid hsl(var(--theme-text) / 0.25);
-	}
+	.plans { max-width: 60ch; margin-inline: auto; text-align: center; }
 </style>
