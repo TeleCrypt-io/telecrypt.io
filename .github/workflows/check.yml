@@ -5,6 +5,7 @@ on:
     tags: ['www-v*']
   pull_request:
 permissions: {contents: read}
+env: {HARNESS_SECRET_FREE_EVIDENCE: "1"}
 jobs:
   check:
     runs-on: ubuntu-24.04
