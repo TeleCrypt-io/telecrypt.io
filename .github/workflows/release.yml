@@ -25,11 +25,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with: {fetch-depth: 0, persist-credentials: false}
-      - name: Download the immutable release and verify its source and archive
-        shell: bash
+      - name: Download and verify released site
         run: |
           set -euo pipefail
-          bash scripts/download-release.sh "$RELEASE_TAG" "$RELEASE_SHA" "$RUNNER_TEMP/release"
+          test "$(git cat-file -t "$RELEASE_TAG")" = tag
+          test "$(git rev-parse "$RELEASE_TAG^{commit}")" = "$RELEASE_SHA"
+          gh release download "$RELEASE_TAG" --pattern "$RELEASE_TAG.tar.gz" --dir "$RUNNER_TEMP/release"
+          gh attestation verify "$RUNNER_TEMP/release/$RELEASE_TAG.tar.gz" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/check.yml"
           mkdir dist
           python3 -c 'import sys,tarfile; tarfile.open(sys.argv[1], "r:gz").extractall(path="dist", filter="data")' "$RUNNER_TEMP/release/$RELEASE_TAG.tar.gz"
           python3 scripts/validate-generated-site.py dist
