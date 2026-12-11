@@ -1,7 +1,7 @@
 {
 	"name": "@telecrypt-io/www",
-	"version": "0.5.25",
-	"description": "TeleCrypt.io public site, llms.txt authority, and shared presentation source.",
+	"version": "0.5.26",
+	"description": "TeleCrypt.io public website and product documentation.",
 	"license": "SEE LICENSE IN README.md",
 	"private": true,
 	"type": "module",
