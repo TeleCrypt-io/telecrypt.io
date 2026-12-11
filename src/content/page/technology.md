@@ -37,4 +37,4 @@ The CLI does not use a server-side account-factory API.
 
 ## Media and operational hardening
 
-Uploaded media is stored in external object storage rather than relying only on homeserver disk. Service configuration and secrets are kept separate from application images and source code.
+Uploaded media is stored on Hetzner Storage Box over encrypted SMB3. Service configuration and secrets are kept separate from application images and source code.

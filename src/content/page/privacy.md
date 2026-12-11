@@ -26,7 +26,7 @@ Messages and files: every conversation is required to use end-to-end encryption 
 Olm/Megolm protocol). Free accounts cannot upload media. Paid teams share their storage allowance
 between their members. Official Storage clients encrypt file and folder names in Matrix room
 metadata and encrypt file contents before upload. The server sees opaque media IDs, room membership,
-the folder and room hierarchy, and event relationships. Media is stored in external object storage.
+the folder and room hierarchy, and event relationships. Media is stored on Hetzner Storage Box over encrypted SMB3.
 
 ## What we don't do
 

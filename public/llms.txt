@@ -48,8 +48,8 @@ Whether verification is required is MAS configuration, not a separate client reg
 --json reports identifiers without credentials. Preserve the password file after a failure,
 because registration may have created the named account. Existing accounts use storage login.
 
-Plan authenticates through MAS OIDC. Its signed private session retains the identity established
-at login and the refresh token. Protected requests refresh directly with MAS; Cashier validates
+Plan authenticates through MAS OIDC. An opaque HttpOnly cookie identifies an in-memory server session
+holding MAS tokens. Requests refresh near expiry under a per-session lock; Cashier validates
 the forwarded live access token through MAS userinfo. Plan has no privileged identity override.
 
 ## Encryption, quotas and deletion
@@ -65,7 +65,7 @@ Team storage allowances use decimal units and are shared by members. An in-fligh
 cross the allowance before the periodic usage snapshot catches up. At or above the allowance,
 Cashier projects paid_over_quota and further uploads fail until usage falls or the plan changes.
 Paid and over-quota accounts retain the paid message rate; Free accounts use the Free rate.
-Salt Pillar owns both message-rate selections directly for Stage and Production.
+Cashier reconciles native per-user rate overrides and user_type only when they differ; stable reads do not write projections. Salt Pillar owns both message-rate selections directly for Stage and Production.
 
 Normal file deletion and cancelled-upload cleanup use the same synchronous authenticated
 DELETE /_matrix/client/unstable/io.telecrypt/media/{media_id} endpoint. Only the original uploader
