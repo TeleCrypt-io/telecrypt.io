@@ -19,17 +19,22 @@ Message bodies and attached media are readable only by clients that have the rel
 
 Most Matrix servers federate — they exchange traffic with thousands of other servers. TeleCrypt does not. Federation is disabled, so the service does not exchange room traffic with other Matrix homeservers.
 
-Public discovery and health endpoints and MAS registration and authentication remain deliberately available. Matrix data and room actions require the authenticated client API.
+Public discovery and MAS registration and authentication remain available. Service health
+checks and administrative APIs use private routing. Matrix data and room actions require
+the authenticated client API.
 
 ## Delegated authentication
 
 Login is delegated to the Matrix Authentication Service (MAS, MSC3861) — a modern OAuth2/OIDC layer. Local registration and password login are disabled in Synapse itself.
 
 Register in a browser at [MAS registration](https://backend.telecrypt.io/register).
+Registration requires an email address and MAS email verification, including through the CLI.
 For headless account creation, install the TeleCrypt CLI from its GitHub release and run
-`telecrypt-io register --homeserver https://backend.telecrypt.io --server-name telecrypt.io --credentials-file ./account.json`.
+`telecrypt-io register --homeserver https://backend.telecrypt.io --server-name telecrypt.io --email you@example.com --credentials-file ./account.json`.
 The CLI calls MAS directly, saves the generated password in a new private file, and persists
-its authenticated profile. An optional `--username` selects the localpart; otherwise the CLI
+its authenticated profile after verification. Enter the emailed code at the prompt, supply
+`--email-code <code>`, or use `--email-code -` to read it from stdin.
+An optional `--username` selects the localpart; otherwise the CLI
 generates one. `--json` returns account and device identifiers without credentials.
 Keep the password file safe; a failed registration may have created the named account, so inspect
 it before retrying. Use `telecrypt-io storage login` to recover an existing account's session.

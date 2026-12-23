@@ -4,7 +4,10 @@
 from __future__ import annotations
 
 import argparse
+import re
+from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote, urljoin, urlsplit
 
 
 REQUIRED_FILES = (
@@ -29,10 +32,71 @@ REQUIRED_ROUTES = (
     "technology/index.html",
     "llms/index.html",
 )
+SITE_URL = "https://www.telecrypt.io/"
+CSS_URL = re.compile(r"url\(\s*(['\"]?)(.*?)\1\s*\)", re.IGNORECASE)
+
+
+class AssetReferences(HTMLParser):
+    """Collect resource URLs without treating navigation links as assets."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.urls: list[str] = []
+        self.in_style = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attributes = dict(attrs)
+        if tag in ("img", "script", "source") and attributes.get("src"):
+            self.urls.append(attributes["src"])
+        if tag == "link" and attributes.get("href"):
+            rel = (attributes.get("rel") or "").lower().split()
+            if set(rel) & {"stylesheet", "icon", "apple-touch-icon", "manifest", "preload", "modulepreload"}:
+                self.urls.append(attributes["href"])
+        if tag == "meta" and (
+            attributes.get("property") == "og:image" or attributes.get("name") == "twitter:image"
+        ) and attributes.get("content"):
+            self.urls.append(attributes["content"])
+        self.urls.extend(match[1] for match in CSS_URL.findall(attributes.get("style") or ""))
+        if tag == "style":
+            self.in_style = True
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "style":
+            self.in_style = False
+
+    def handle_data(self, data: str) -> None:
+        if self.in_style:
+            self.urls.extend(match[1] for match in CSS_URL.findall(data))
 
 
 def fail(message: str) -> None:
     raise SystemExit(f"generated site: {message}")
+
+
+def validate_assets(root: Path) -> None:
+    checked_stylesheets: set[Path] = set()
+
+    def check_reference(source: Path, reference: str) -> None:
+        if not reference.strip() or reference.startswith("#"):
+            return
+        base = urljoin(SITE_URL, source.relative_to(root).as_posix())
+        url = urlsplit(urljoin(base, reference))
+        if url.scheme not in ("http", "https") or url.netloc != urlsplit(SITE_URL).netloc:
+            return
+        asset = root / unquote(url.path).lstrip("/")
+        if not asset.is_file() or asset.stat().st_size == 0:
+            fail(f"{source.relative_to(root)} references missing or empty asset: {reference}")
+        if asset.suffix.lower() == ".css" and asset not in checked_stylesheets:
+            checked_stylesheets.add(asset)
+            for _, css_reference in CSS_URL.findall(asset.read_text(encoding="utf-8")):
+                check_reference(asset, css_reference)
+
+    for page in sorted(root.rglob("*.html")):
+        parser = AssetReferences()
+        parser.feed(page.read_text(encoding="utf-8"))
+        parser.close()
+        for reference in parser.urls:
+            check_reference(page, reference)
 
 
 def validate(root: Path) -> None:
@@ -60,6 +124,7 @@ def validate(root: Path) -> None:
         fail("about JSON-LD must be inside the document head")
     if '"@type":"AboutPage"' not in about_html or '"@type":"Organization"' not in about_html:
         fail("about JSON-LD is missing its page or organization type")
+    validate_assets(root)
 
 
 if __name__ == "__main__":

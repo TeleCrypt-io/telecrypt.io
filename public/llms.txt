@@ -8,8 +8,10 @@ room federation to other homeservers is disabled.
 
 - Stock upstream Synapse owns Matrix events, authenticated media APIs and native media metadata.
   The small tc_controller policy module is mounted read-only. It reads native user_type to enforce
-  encrypted conversations, Storage capability, upload limits and Pillar-configured message rates.
-  Its only media mutation is the authenticated synchronous owner-only deletion endpoint.
+  encryption, room and Storage capability policy, and authenticated synchronous owner-only
+  media deletion. It does not calculate rate, upload-size or storage limits. Synapse enforces
+  native message rates and the per-file upload-size limit; Cashier computes shared storage
+  quota state and projects native rate overrides and user_type for Synapse to apply.
 - Matrix Authentication Service (MAS) owns public registration, OAuth2/OIDC, passwords, sessions
   and account deactivation. Synapse password login is disabled. Plan is an ordinary OIDC client
   without administrative credentials.
@@ -19,7 +21,9 @@ room federation to other homeservers is disabled.
   only when its computed value differs from Synapse. Plan reads those stored snapshots.
 - Janitor is a scheduled one-shot with MAS administration only. It completes Cashier's pending
   MAS account deactivations and emails a digest of all accounts created in the last 24 hours,
-  including accounts without email. It has no Synapse or Dodo credential, billing database
+  including accounts without email, to the operator. The digest contains Matrix IDs and
+  creation times, not email addresses or content. Each run uses a rolling 24-hour window;
+  delayed runs can omit older signups. It has no Synapse or Dodo credential, billing database
   connection, media sweep or digest cursor service.
 - Cashier is the only application that connects to the billing database. Janitor uses its narrow
   private lifecycle API. Protected service accounts are selected centrally in Salt Pillar.
@@ -35,16 +39,18 @@ room federation to other homeservers is disabled.
 
 ## Registration and authentication
 
-People register with MAS at https://backend.telecrypt.io/register. Headless clients use the
-released telecrypt-io CLI from TeleCrypt-io/storage's GitHub releases:
+People register with MAS at https://backend.telecrypt.io/register. Both browser and CLI
+registration require an email address and MAS email verification. Headless clients use
+the released telecrypt-io CLI from TeleCrypt-io/storage's GitHub releases:
 
-telecrypt-io register --homeserver https://backend.telecrypt.io --server-name telecrypt.io --credentials-file ./account.json
+telecrypt-io register --homeserver https://backend.telecrypt.io --server-name telecrypt.io --email you@example.com --credentials-file ./account.json
 
 The CLI drives MAS public forms and OAuth without administrative credentials. It generates an
 account password, saves it in a new private file and keeps OAuth tokens in its private profile.
-Use --username to choose a localpart. Use --email when supplying a registration email; the CLI
-supports MAS's native email-verification step with an interactive code, --email-code, or stdin.
-Whether verification is required is MAS configuration, not a separate client registration policy.
+Use --username to choose a localpart and --email to supply the required registration email.
+Complete MAS's email-verification step with an interactive code, --email-code <code>, or
+--email-code - to read the code from stdin. The CLI supports the same required verification
+as browser registration; it does not bypass MAS policy. Email password recovery is disabled.
 --json reports identifiers without credentials. Preserve the password file after a failure,
 because registration may have created the named account. Existing accounts use storage login.
 
@@ -69,15 +75,28 @@ Cashier reconciles native per-user rate overrides and user_type only when they d
 
 Normal file deletion and cancelled-upload cleanup use the same synchronous authenticated
 DELETE /_matrix/client/unstable/io.telecrypt/media/{media_id} endpoint. Only the original uploader
-may delete the local media. It removes original encrypted bytes and thumbnails before reporting
-success. Clients then redact the Matrix attachment event. Physical deletion failure leaves the
-attachment available for a retry; missing media is idempotent success. There is no asynchronous
-redaction scraper, nightly event-table scan or second media-deletion path in the client.
+may delete supported local media. Ordinary Synapse local media IDs contain exactly 24 ASCII
+letters. A successful response follows physical deletion of the original encrypted bytes and
+thumbnails and media-metadata cleanup. Clients then redact the Matrix attachment event.
+For a valid ordinary local ID, already-absent media returns 404 M_NOT_FOUND, which the SDK
+treats as idempotent success. Invalid or unsupported IDs return 400 M_INVALID_PARAM and
+remain errors rather than successful deletion. Remote media cannot be deleted through
+this route. Physical deletion, media-metadata cleanup and
+event redaction are separate operations. A later failure can leave bytes already removed
+while metadata or the attachment event remains; retain the original identifiers for retry.
+There is no asynchronous redaction scraper, nightly event-table scan or second media-deletion
+path in the client.
 Remote-media caching, URL previews and room federation are disabled.
 
-Administrative APIs remain private. Cashier's signed Dodo payment webhook is public. Production
-and Stage currently use Dodo TEST; this does not disable real account, storage, entitlement or
-cleanup mutations. No LIVE-money billing acceptance is implied.
+Administrative APIs and service health checks remain private. Cashier's signed Dodo payment
+webhook is public. Production and Stage currently use Dodo TEST; this does not disable real
+account, storage, entitlement or cleanup mutations. No LIVE-money billing acceptance is implied.
+
+Paid checkout sends Dodo the billing email, country, account localpart as customer name,
+owner Matrix ID as subscription metadata, and selected product. Dodo processes payment and
+billing details entered in its hosted checkout. Cashier retains customer, subscription and
+payment identifiers, subscription status and billing records for entitlement, refunds and
+reconciliation. TeleCrypt account removal does not delete Dodo's records.
 
 ## Plans and lifecycle
 
@@ -87,14 +106,24 @@ Files belong to their uploader and follow that account when membership changes.
 
 A never-paid Free account is suspended after 48 hours. Loss of paid membership, including a
 successful refund, grants each former member 14 days of individual former-plan benefits before
-suspension. An unpaid account continuously suspended for 90 days becomes eligible for permanent
-removal. Cashier owns the due decisions and Synapse suspension; Janitor performs MAS deactivation,
-and final acknowledgement deletes remaining media and completes Cashier's lifecycle state.
-Accounts already deactivated through MAS are reconciled as terminal. A refund request, pending
+suspension. The unpaid-account policy requires 90 days of continuous, confirmed suspension
+before permanent-removal eligibility. The interval starts at confirmed suspension, not
+signup, departure or a failed suspension attempt. Due actions run during maintenance,
+not at an exact deadline.
+Cashier owns the due decisions and Synapse suspension; Janitor performs MAS deactivation.
+Once Cashier observes Synapse deactivation, it deletes remaining media, clears charged usage,
+releases team membership and marks removal complete. Failures remain pending for retry;
+MAS deactivation alone does not prove cleanup complete. Accounts already deactivated through
+MAS enter terminal cleanup without the unpaid-suspension wait. A refund request, pending
 refund or failed refund does not start the grace period.
 
-Suspended users may sign into Plan and read/download retained files, but cannot message, join
-rooms or upload. Valid paid membership restores service without restoring old memberships.
+Suspension retains the account and files. Suspended users may sign into Plan, read/download
+retained files and delete their own Storage files, but cannot message, join rooms or upload.
+Paid recovery before removal starts restores service without restoring old team memberships
+or bypassing storage limits. Login alone does not postpone removal. Permanent removal does
+not purge room history, other participants' copies, or all account and billing records.
+Lifecycle and billing records remain for service administration and reconciliation; no fixed
+expiry is promised for them.
 
 ## Product principle
 

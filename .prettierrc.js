@@ -8,6 +8,12 @@ export default {
 	plugins: ["prettier-plugin-astro"],
 	overrides: [
 		{
+			files: ["*.yml", "*.yaml"],
+			options: {
+				useTabs: false,
+			},
+		},
+		{
 			files: "**/*.astro",
 			options: {
 				parser: "astro",
@@ -17,6 +23,7 @@ export default {
 			files: "*.md",
 			options: {
 				printWidth: 80,
+				useTabs: false,
 			},
 		},
 	],

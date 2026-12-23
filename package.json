@@ -1,6 +1,6 @@
 {
 	"name": "@telecrypt-io/www",
-	"version": "0.5.26",
+	"version": "0.5.27",
 	"description": "TeleCrypt.io public website and product documentation.",
 	"license": "SEE LICENSE IN README.md",
 	"private": true,
@@ -14,7 +14,7 @@
 		"build": "astro check && astro build",
 		"lint": "biome lint .",
 		"format": "pnpm run format:code && pnpm run format:imports",
-		"format:code": "biome format . --write && prettier -w \"**/*\" \"!**/*.md\" --ignore-unknown --cache",
+		"format:code": "biome format . --write && prettier --write \"**/*.astro\" \"**/*.{yml,yaml}\"",
 		"format:imports": "biome check --formatter-enabled=false --write",
 		"check": "astro check"
 	},
