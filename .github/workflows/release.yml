@@ -22,26 +22,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
-      # Repeat check.yml's source checks before validating the exact release archive.
-      - uses: actions/setup-node@v7.2.0
-        with: { node-version-file: .node-version, package-manager-cache: false }
-      - name: Install pinned npm
-        run: |
-          npm_version="$(node -p 'require("./package.json").packageManager.replace(/^npm@/u, "")')"
-          npm install --global "npm@$npm_version"
-          test "$(npm --version)" = "$npm_version"
-      - run: npm ci --ignore-scripts --no-fund --no-audit
-      - run: npm run lint
-      # build includes astro check before generating the site.
-      - run: npm run build
-      - run: python3 scripts/validate-generated-site.py dist
       - name: Download and verify released site
         run: |
           set -euo pipefail
           test "$(git cat-file -t "$RELEASE_TAG")" = tag
           test "$(git rev-parse "$RELEASE_TAG^{commit}")" = "$RELEASE_SHA"
+          git merge-base --is-ancestor "$RELEASE_SHA" origin/main
           gh release download "$RELEASE_TAG" --pattern "$RELEASE_TAG.tar.gz" --dir "$RUNNER_TEMP/release"
-          gh attestation verify "$RUNNER_TEMP/release/$RELEASE_TAG.tar.gz" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/check.yml"
+          gh attestation verify "$RUNNER_TEMP/release/$RELEASE_TAG.tar.gz" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/check.yml" \
+            --source-ref "refs/tags/$RELEASE_TAG" \
+            --source-digest "$RELEASE_SHA"
           mkdir release-site
           python3 -c 'import sys,tarfile; tarfile.open(sys.argv[1], "r:gz").extractall(path="release-site", filter="data")' "$RUNNER_TEMP/release/$RELEASE_TAG.tar.gz"
           python3 scripts/validate-generated-site.py release-site

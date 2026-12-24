@@ -15,7 +15,7 @@ Account data: a Matrix ID (your username), a verified email address, and a passw
 
 Billing data: only team owners purchase paid subscriptions. Checkout and self-service billing management run directly on Dodo Payments (static Payment Links and Dodo Customer Portal). When an owner clicks Buy in Plan (`https://plan.telecrypt.io`), Plan saves a random one-time checkout reference in the owner's private Matrix account data and attaches the owner's Matrix ID and that reference to Dodo's checkout link. TeleCrypt runs no custom billing database and never sends team member rosters to Dodo: on Dodo's signed webhook, Cashier verifies the reference, stores only the permanent Dodo subscription identifier on the owner's Synapse account, and updates the owner's plan tier. TeleCrypt account removal does not delete records held by Dodo Payments.
 
-Operator reporting: Janitor sends the operator a daily signup digest listing Matrix IDs and account creation times from the preceding 24 hours. The digest never includes email addresses, passwords, messages, or files.
+Operator reporting: when configured for an environment, Janitor sends the operator a daily signup digest listing Matrix IDs and account creation times from the preceding 24 hours. The digest never includes email addresses, passwords, messages, or files.
 
 Session data: each signed-in device receives a device ID, and standard Matrix session metadata (IP address, user agent, last-active time) is retained so you can manage your devices and mitigate abuse.
 
@@ -37,7 +37,7 @@ Public client traffic uses TLS. For encrypted rooms, the homeserver stores and r
 
 You can view and manage your account and devices with any compatible Matrix client. For export scope and encrypted-content limits, see [/export.txt](/export.txt).
 
-To request account deletion, email support@telecrypt.io. Messages you sent to other people may remain visible to them afterward.
+You can deactivate your own account in MAS account settings, or email support@telecrypt.io for deletion assistance. When an account is deactivated, Janitor automatically purges its remaining uploaded media on its next sweep. Messages you sent to other people may remain visible to them afterward.
 
 ## Suspension, removal and retention
 

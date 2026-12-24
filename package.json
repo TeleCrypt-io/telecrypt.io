@@ -1,6 +1,6 @@
 {
 	"name": "@telecrypt-io/www",
-	"version": "0.6.1",
+	"version": "0.6.2",
 	"description": "TeleCrypt.io public website and product documentation.",
 	"license": "SEE LICENSE IN README.md",
 	"private": true,

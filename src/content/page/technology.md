@@ -13,7 +13,7 @@ TeleCrypt runs unmodified upstream Synapse for the `telecrypt.io` domain. Matrix
 
 Every conversation and storage vault is required to use end-to-end encryption (`m.megolm.v1.aes-sha2`). Matrix uses Olm to establish per-device sessions and Megolm to encrypt room events. Keys are generated and held by clients; the homeserver stores and relays ciphertext only.
 
-Each TeleCrypt Storage vault is a single encrypted Matrix room. File contents, filenames, and logical folder paths are encrypted on the client before upload. Official Storage clients — Storage Web and the standalone pure-Rust CLI (`telecrypt-io`) — require Decryption Key Safe setup at first use, restrict key delivery to cross-signed devices, and delete physical encrypted media bytes synchronously before redacting the attachment event.
+Each TeleCrypt Storage vault is a single encrypted Matrix room. File contents, filenames, and logical folder paths are encrypted on the client before upload; standard Matrix room metadata such as vault display names, membership lists, and opaque media/event identifiers remain visible to the homeserver. Official Storage clients — Storage Web and the standalone pure-Rust CLI (`telecrypt-io`) — require Decryption Key Safe setup at first use, restrict key delivery to cross-signed devices, and delete physical encrypted media bytes synchronously before redacting the attachment event.
 
 ## A closed homeserver
 

@@ -41,10 +41,11 @@ header on every request. Do not put the token in a URL, shell history, or log.
      GET https://backend.telecrypt.io/_matrix/client/v3/rooms/{roomId}/messages
          ?dir=b&limit=100[&from={from}]
      save response["chunk"]
-     if response["chunk"] is empty or response["end"] is missing: stop
+     if response["end"] is missing or equals from: stop
      from = response["end"]
    ```
-   The pagination ends when the server returns no more events or no next token.
+   Continue paging even if a page's `chunk` is empty while `end` advances;
+   pagination ends only when the server omits `end` (or stops advancing).
 
 3. Get current room state:
    ```
