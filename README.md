@@ -16,8 +16,8 @@ The Pages workflow repeats lint, Astro checks, build and generated-site validati
 read-only repository permissions, then validates the released archive separately. Only
 the final deployment job receives Pages write and identity-token permissions.
 
-Use `pnpm run lint`, `pnpm run check`, `pnpm run build` and
+Use `npm run lint`, `npm run check`, `npm run build` and
 `python3 scripts/validate-generated-site.py dist` to validate locally. The generated-site
 check verifies required routes, metadata and local assets referenced by HTML and CSS.
-`pnpm run format` uses Biome for supported code and Prettier for Astro and YAML;
+`npm run format` uses Biome for supported code and Prettier for Astro and YAML;
 code uses tabs, while YAML, Markdown and Python use spaces as defined in `.editorconfig`.

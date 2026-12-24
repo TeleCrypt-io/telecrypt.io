@@ -1,19 +1,19 @@
 {
 	"name": "@telecrypt-io/www",
-	"version": "0.6.0",
+	"version": "0.6.1",
 	"description": "TeleCrypt.io public website and product documentation.",
 	"license": "SEE LICENSE IN README.md",
 	"private": true,
 	"type": "module",
-	"packageManager": "pnpm@11.22.0",
+	"packageManager": "npm@11.19.0",
 	"engines": {
-		"node": "24.21.0"
+		"node": "24.22.1"
 	},
 	"scripts": {
 		"dev": "astro dev",
 		"build": "astro check && astro build",
 		"lint": "biome lint .",
-		"format": "pnpm run format:code && pnpm run format:imports",
+		"format": "npm run format:code && npm run format:imports",
 		"format:code": "biome format . --write && prettier --write \"**/*.astro\" \"**/*.{yml,yaml}\"",
 		"format:imports": "biome check --formatter-enabled=false --write",
 		"check": "astro check"
