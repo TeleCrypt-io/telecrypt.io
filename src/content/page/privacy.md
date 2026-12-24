@@ -3,51 +3,31 @@ title: Privacy
 description: What we collect, why, and who can see it.
 ---
 
-TeleCrypt.io operates a Matrix service for the `telecrypt.io` domain. Matrix IDs
-remain `@user:telecrypt.io`; the public service endpoint is
-`https://backend.telecrypt.io`.
+TeleCrypt.io operates a Matrix service for the `telecrypt.io` domain. Matrix IDs remain `@user:telecrypt.io`; the public service endpoint is `https://backend.telecrypt.io`.
 
 ## Who this covers
 
-This policy describes what we collect through that service, why, and who can see it. It does not cover other Matrix homeservers or clients -- Matrix is an open protocol, and a different server or client has its own practices.
+This policy describes what we collect through that service, why, and who can see it. It does not cover other Matrix homeservers or clients — Matrix is an open protocol, and another server or client has its own practices.
 
 ## What we collect, and why
 
-Account data: a Matrix ID (your username), an email address and a password managed by
-Matrix Authentication Service (MAS). Registration requires email verification in both the
-browser and the supported `telecrypt-io register` CLI. People set their password in MAS;
-the CLI generates one and saves it in a private local file. The CLI keeps OAuth access
-and refresh tokens in its private profile. Email password recovery is currently unavailable.
+Account data: a Matrix ID (your username), a verified email address, and a password managed by Matrix Authentication Service (MAS). Registration requires email verification in both the browser and the standalone `telecrypt-io` CLI. Email password recovery is currently unavailable.
 
-Billing data: paid subscriptions use Dodo Payments. To create checkout, we send Dodo your
-billing email, country, account localpart as the customer name, Matrix ID as subscription
-metadata, and selected product. Dodo processes the payment and billing details you provide
-in its hosted checkout. Cashier retains customer, subscription and payment identifiers,
-subscription status and related billing records to manage paid access, refunds and reconciliation.
+Billing data: only team owners purchase paid subscriptions. Checkout and self-service billing management run directly on Dodo Payments (static Payment Links and Dodo Customer Portal). When an owner clicks Buy in Plan (`https://plan.telecrypt.io`), Plan saves a random one-time checkout reference in the owner's private Matrix account data and attaches the owner's Matrix ID and that reference to Dodo's checkout link. TeleCrypt runs no custom billing database and never sends team member rosters to Dodo: on Dodo's signed webhook, Cashier verifies the reference, stores only the permanent Dodo subscription identifier on the owner's Synapse account, and updates the owner's plan tier. TeleCrypt account removal does not delete records held by Dodo Payments.
 
-Operator reporting: Janitor sends the operator a daily signup digest listing Matrix IDs
-and account creation times from the preceding 24 hours. It includes accounts without an
-email address, such as older accounts; the digest does not include email addresses,
-passwords, messages or files. This is a rolling window at each run, so a delayed run can
-omit older signups.
+Operator reporting: Janitor sends the operator a daily signup digest listing Matrix IDs and account creation times from the preceding 24 hours. The digest never includes email addresses, passwords, messages, or files.
 
-Session data: each device you connect gets a device ID, and we log the IP address, user agent, and last-active time for that session. This is standard Matrix homeserver bookkeeping, used to let you manage your own devices and to mitigate abuse.
+Session data: each signed-in device receives a device ID, and standard Matrix session metadata (IP address, user agent, last-active time) is retained so you can manage your devices and mitigate abuse.
 
-Messages and files: every conversation is required to use end-to-end encryption (Matrix's
-Olm/Megolm protocol). Free accounts cannot upload media. Paid teams share their storage allowance
-between their members. Official Storage clients encrypt file and folder names in Matrix room
-metadata and encrypt file contents before upload. The server sees opaque media IDs, room membership,
-the folder and room hierarchy, and event relationships. Media is stored on Hetzner Storage Box over encrypted SMB3.
+Messages and files: every conversation and Storage vault must use end-to-end encryption. Free accounts cannot upload media. Paid teams share their storage allowance across mutually consented members. Each Storage vault is one encrypted Matrix room; official Storage clients encrypt file contents, filenames, and logical paths before upload. The server sees opaque media IDs, room membership, and event relationships. Media is stored on Hetzner Storage Box over encrypted SMB 3.1.1.
 
 ## What we don't do
 
-No federation. Most Matrix servers exchange data with thousands of others across the public Matrix network; telecrypt.io doesn't. Federation is fully disabled, so nothing you send is replicated to any other homeserver.
+No federation with external Matrix servers.
 
 No bridging to third-party chat networks, and no third-party bots or widgets with standing access to your rooms.
 
-No third-party analytics or tracking cookies on our website.
-
-No sale of personal data or ad tracking.
+No third-party analytics, tracking cookies, ad tracking, or sale of personal data.
 
 ## Security
 
@@ -55,44 +35,21 @@ Public client traffic uses TLS. For encrypted rooms, the homeserver stores and r
 
 ## Your data, your control
 
-You can view and manage your account and devices with any compatible Matrix client. For the exact export scope and encrypted-content limits, see [/export.txt](/export.txt).
+You can view and manage your account and devices with any compatible Matrix client. For export scope and encrypted-content limits, see [/export.txt](/export.txt).
 
 To request account deletion, email support@telecrypt.io. Messages you sent to other people may remain visible to them afterward.
 
 ## Suspension, removal and retention
 
-A never-paid Free account is due for suspension after 48 hours without paid membership.
-Loss of paid membership, including a successful refund, gives each former member 14 days
-of individual former-plan benefits before suspension is due. Pending or failed refunds
-do not start that grace period.
+Unpaid accounts without an active paid plan or mutual paid team membership are locked after 48 hours. When a paid subscription ends (cancellation at period end, expiry, `on_hold`, or a verified refund), there is no separate TeleCrypt billing grace period beyond Dodo's built-in payment recovery window: the account reverts to Free and unpaid lifecycle rules apply.
 
-Suspension retains the account and stored files. You can still sign into Plan, read and
-download retained content, and delete your own Storage files, but cannot message, join
-rooms or upload. Paid recovery before permanent removal starts restores service without
-restoring former team memberships; storage limits still apply. Login alone does not
-postpone removal.
+An account continuously locked for unpaid status becomes eligible for permanent removal after 90 days (measured from MAS's native lock timestamp). Fixing payment on an existing subscription in Dodo Customer Portal before permanent removal restores the paid tier and clears the billing lock immediately; deliberate operator security locks are separate and are never cleared by payment.
 
-The unpaid-account policy makes an account eligible for permanent removal after 90 days
-of continuous, confirmed suspension, measured from confirmed suspension rather than signup,
-departure or a failed suspension attempt. Maintenance runs perform due work rather than
-guaranteeing action at an exact deadline.
+Permanent removal deactivates the MAS identity and deletes remaining uploaded media from Synapse and Storage Box.
 
-Permanent removal deactivates the MAS identity. After Cashier observes Synapse account
-deactivation, it deletes remaining uploaded media, clears charged storage usage and removes
-team membership. Cleanup failures remain pending for retry; MAS deactivation alone does
-not mean file cleanup has finished. Accounts already deactivated through MAS enter cleanup
-without waiting for the unpaid-suspension interval.
+Deleting a Storage file removes its encrypted media bytes and thumbnails synchronously through an owner-authenticated endpoint before the client redacts the encrypted attachment event. Because those steps are separate, a partial failure stays visible and retryable with the original identifiers; event redaction alone does not erase stored media bytes.
 
-Deleting a Storage file uses a synchronous owner-authenticated operation to remove its
-encrypted bytes and thumbnails before the client redacts the attachment event. These
-steps are separate: a failure can leave bytes already deleted while metadata or the event
-still remains. Retry with the original file identifiers; event redaction alone does not
-erase stored media.
-
-Account removal is not a purge of room history, messages held by other participants,
-or every account and billing record. Lifecycle and billing records remain for service
-administration and payment reconciliation; this policy does not promise a fixed expiry
-for those records or deletion of Dodo's records when a TeleCrypt account is removed.
+Account removal does not purge room history already held by other participants or delete external payment records held by Dodo Payments.
 
 ## Children
 

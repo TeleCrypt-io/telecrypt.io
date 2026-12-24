@@ -1,133 +1,37 @@
 # TeleCrypt
 
-TeleCrypt is a private-by-design communication service for people and agents. Each account
-has a Matrix identity. Conversations and Storage files use client-side end-to-end encryption;
-room federation to other homeservers is disabled.
+TeleCrypt (Encryption Solutions) is a private-by-design Matrix communication and encrypted file storage service for people and agents. Every conversation and Storage vault uses client-side end-to-end encryption; room federation to external homeservers is disabled.
 
 ## Architecture and responsibilities
 
-- Stock upstream Synapse owns Matrix events, authenticated media APIs and native media metadata.
-  The small tc_controller policy module is mounted read-only. It reads native user_type to enforce
-  encryption, room and Storage capability policy, and authenticated synchronous owner-only
-  media deletion. It does not calculate rate, upload-size or storage limits. Synapse enforces
-  native message rates and the per-file upload-size limit; Cashier computes shared storage
-  quota state and projects native rate overrides and user_type for Synapse to apply.
-- Matrix Authentication Service (MAS) owns public registration, OAuth2/OIDC, passwords, sessions
-  and account deactivation. Synapse password login is disabled. Plan is an ordinary OIDC client
-  without administrative credentials.
-- Cashier owns the plan catalog, checkout creation, signed Dodo webhook processing, entitlement
-  and account lifecycle state. Its built-in periodic loop polls native Synapse per-user media
-  statistics, saves usage snapshots and projects each affected team once. It writes user_type
-  only when its computed value differs from Synapse. Plan reads those stored snapshots.
-- Janitor is a scheduled one-shot with MAS administration only. It completes Cashier's pending
-  MAS account deactivations and emails a digest of all accounts created in the last 24 hours,
-  including accounts without email, to the operator. The digest contains Matrix IDs and
-  creation times, not email addresses or content. Each run uses a rolling 24-hour window;
-  delayed runs can omit older signups. It has no Synapse or Dodo credential, billing database
-  connection, media sweep or digest cursor service.
-- Cashier is the only application that connects to the billing database. Janitor uses its narrow
-  private lifecycle API. Protected service accounts are selected centrally in Salt Pillar.
-- Synapse's durable encrypted media is stored on a Hetzner Storage Box mounted over encrypted
-  CIFS/SMB. Local disk provides separate temporary upload staging. Media is not durably backed
-  by S3. PostgreSQL retains application data on the owning Matrix and Apps hosts.
-- Matrix, LiveKit and TeleCrypt applications run on separate hosts. LiveKit provides real-time
-  call transport; its authenticated webhook uses the private peer plane. Salt SSH deploys
-  published artifacts and native configuration without building applications on the VMs.
-- Storage Web is a thin client of the Storage SDK and is hosted on UpCloud. This separate public
-  website uses GitHub Pages and publishes the canonical description at
-  https://www.telecrypt.io/llms.txt.
+- Stock upstream Synapse owns Matrix events, authenticated media APIs, and native media metadata. A read-only `tc_controller` policy module enforces paid plan tiers from Synapse `user_type` (`free`, `team`, `business`, `business_plus`, `max`, `billing_locked`), mutual-consent team membership and seat limits from Matrix global `account_data` (`io.telecrypt.team`), live team upload quotas directly against Synapse's native media datastore, mandatory `m.megolm.v1.aes-sha2` room encryption, and synchronous owner-only physical media deletion.
+- Matrix Authentication Service (MAS) owns public registration with mandatory email verification, OAuth2/OIDC, passwords, sessions, native lock timestamps (`locked_at`), and account deactivation. Synapse local password login and registration are disabled.
+- Dodo Payments owns user-facing checkout (static Payment Links) and self-service subscription management (Dodo Customer Portal). Standalone static Plan Web (`https://plan.telecrypt.io`, hosted on GitHub Pages) talks only to standard Matrix and MAS APIs via OIDC PKCE and never communicates with Cashier.
+- Cashier is a private webhook-only Go worker colocated on the Matrix host with zero custom billing database. It exposes only Dodo's verified signed webhook endpoint. On initial checkout, Cashier verifies a one-time random checkout reference stored in the owner's private Matrix `account_data` (`io.telecrypt.checkout`), permanently binds the Dodo subscription ID in Synapse's admin-only `external_ids`, and sets Synapse `user_type`. On recovery of a `billing_locked` account, Cashier immediately unlocks the account in MAS (deliberate operator security locks are never modified by payment).
+- Janitor is a scheduled one-shot Go worker colocated on the Matrix host with no public listener and no custom database. It applies 48-hour unpaid billing locks (respecting mutual-consent paid team members), permanently deactivates and deletes media for accounts continuously `billing_locked` for 90 days, and sends the operator an optional rolling 24-hour signup digest (Matrix IDs and timestamps only).
+- Two Linux VMs run per environment: Matrix (Synapse, `tc_controller`, MAS, `lk-jwt`, PostgreSQL for Synapse/MAS only, Cashier, Janitor) and LiveKit (SFU/TURN). LiveKit sends its signed call webhook over standard HTTPS verified against Matrix's Let's Encrypt certificate. Pinned static `lego` handles TLS-ALPN certificate issuance and renewal.
+- Durable encrypted media lives on Hetzner Storage Box mounted over encrypted SMB 3.1.1 (`seal`), with separate local upload staging.
+- Storage Web runs on UpCloud (`https://storage.telecrypt.io`). The public website (`https://www.telecrypt.io`) and standalone Plan Web (`https://plan.telecrypt.io`) run on GitHub Pages.
 
-## Registration and authentication
+## Registration and clients
 
-People register with MAS at https://backend.telecrypt.io/register. Both browser and CLI
-registration require an email address and MAS email verification. Headless clients use
-the released telecrypt-io CLI from TeleCrypt-io/storage's GitHub releases:
+Register via MAS at `https://backend.telecrypt.io/register` or with the standalone pure-Rust `telecrypt-io` CLI from `TeleCrypt-io/storage` releases:
 
-telecrypt-io register --homeserver https://backend.telecrypt.io --server-name telecrypt.io --email you@example.com --credentials-file ./account.json
+`telecrypt-io register --homeserver https://backend.telecrypt.io --server-name telecrypt.io --email you@example.com --credentials-file ./account.json`
 
-The CLI drives MAS public forms and OAuth without administrative credentials. It generates an
-account password, saves it in a new private file and keeps OAuth tokens in its private profile.
-Use --username to choose a localpart and --email to supply the required registration email.
-Complete MAS's email-verification step with an interactive code, --email-code <code>, or
---email-code - to read the code from stdin. The CLI supports the same required verification
-as browser registration; it does not bypass MAS policy. Email password recovery is disabled.
---json reports identifiers without credentials. Preserve the password file after a failure,
-because registration may have created the named account. Existing accounts use storage login.
+The CLI uses official Rust `matrix-sdk`, a native local SQLite crypto store, and POSIX `flock` locking, with no server-side account-factory API.
 
-Plan authenticates through MAS OIDC. An opaque HttpOnly cookie identifies an in-memory server session
-holding MAS tokens. Requests refresh near expiry under a per-session lock; Cashier validates
-the forwarded live access token through MAS userinfo. Plan has no privileged identity override.
+## Storage model, quotas and deletion
 
-## Encryption, quotas and deletion
+- Each Storage vault is a single encrypted Matrix room (`org.matrix.msc3088.purpose` / `org.matrix.msc3089.data_tree` + `m.megolm.v1.aes-sha2`). Files are encrypted `m.file` attachments whose encrypted metadata carries clean relative POSIX paths (`io.telecrypt.path`).
+- Official Storage clients enforce first-use Decryption Key Safe setup, restrict key sharing to cross-signed devices, and use native Matrix power levels (Viewer, Editor, Owner) and native Matrix bans with session rotation on member removal.
+- Plans: Free (€0, uploads disabled), Team (€25/mo, 5 GB, 3 seats), Business (€59/mo, 25 GB, 10 seats), Business+ (€99/mo, 100 GB, 25 seats), Max (€299/mo, 1 TB, 100 seats) in decimal GB/TB; 128 MiB per-file limit.
+- Only the team owner pays. Team membership requires mutual consent in owner and member `io.telecrypt.team` account data; team rosters are never sent to Dodo.
+- Upload quotas are checked live on upload inside `tc_controller` (brief concurrent overshoot accepted). Uniform Synapse `rc_message` rate limits apply across all plans.
+- File deletion synchronously removes encrypted bytes and thumbnails via authenticated owner-only `DELETE /_matrix/client/unstable/io.telecrypt/media/{media_id}` before redacting the original attachment event and any rename replacements.
 
-Official Storage clients encrypt file contents and file/folder names before upload. Synapse
-stores ciphertext and sees opaque media identifiers, membership, the room/folder hierarchy and
-event relationships. It does not hold client plaintext or client-held encryption keys. Matrix
-Secure Backup stores encrypted recovery material; its Recovery Key remains client-held.
+## Lifecycle
 
-Cashier projects free, paid or paid_over_quota into Synapse user_type. Only paid accounts can
-upload or enable a Storage vault. Every file is limited to 128 MiB (134,217,728 bytes).
-Team storage allowances use decimal units and are shared by members. An in-flight upload can
-cross the allowance before the periodic usage snapshot catches up. At or above the allowance,
-Cashier projects paid_over_quota and further uploads fail until usage falls or the plan changes.
-Paid and over-quota accounts retain the paid message rate; Free accounts use the Free rate.
-Cashier reconciles native per-user rate overrides and user_type only when they differ; stable reads do not write projections. Salt Pillar owns both message-rate selections directly for Stage and Production.
-
-Normal file deletion and cancelled-upload cleanup use the same synchronous authenticated
-DELETE /_matrix/client/unstable/io.telecrypt/media/{media_id} endpoint. Only the original uploader
-may delete supported local media. Ordinary Synapse local media IDs contain exactly 24 ASCII
-letters. A successful response follows physical deletion of the original encrypted bytes and
-thumbnails and media-metadata cleanup. Clients then redact the Matrix attachment event.
-For a valid ordinary local ID, already-absent media returns 404 M_NOT_FOUND, which the SDK
-treats as idempotent success. Invalid or unsupported IDs return 400 M_INVALID_PARAM and
-remain errors rather than successful deletion. Remote media cannot be deleted through
-this route. Physical deletion, media-metadata cleanup and
-event redaction are separate operations. A later failure can leave bytes already removed
-while metadata or the attachment event remains; retain the original identifiers for retry.
-There is no asynchronous redaction scraper, nightly event-table scan or second media-deletion
-path in the client.
-Remote-media caching, URL previews and room federation are disabled.
-
-Administrative APIs and service health checks remain private. Cashier's signed Dodo payment
-webhook is public. Production and Stage currently use Dodo TEST; this does not disable real
-account, storage, entitlement or cleanup mutations. No LIVE-money billing acceptance is implied.
-
-Paid checkout sends Dodo the billing email, country, account localpart as customer name,
-owner Matrix ID as subscription metadata, and selected product. Dodo processes payment and
-billing details entered in its hosted checkout. Cashier retains customer, subscription and
-payment identifiers, subscription status and billing records for entitlement, refunds and
-reconciliation. TeleCrypt account removal does not delete Dodo's records.
-
-## Plans and lifecycle
-
-Cashier owns the current prices, storage allowances and team sizes. Read
-https://backend.telecrypt.io/plan/overview rather than treating this file as another catalog.
-Files belong to their uploader and follow that account when membership changes.
-
-A never-paid Free account is suspended after 48 hours. Loss of paid membership, including a
-successful refund, grants each former member 14 days of individual former-plan benefits before
-suspension. The unpaid-account policy requires 90 days of continuous, confirmed suspension
-before permanent-removal eligibility. The interval starts at confirmed suspension, not
-signup, departure or a failed suspension attempt. Due actions run during maintenance,
-not at an exact deadline.
-Cashier owns the due decisions and Synapse suspension; Janitor performs MAS deactivation.
-Once Cashier observes Synapse deactivation, it deletes remaining media, clears charged usage,
-releases team membership and marks removal complete. Failures remain pending for retry;
-MAS deactivation alone does not prove cleanup complete. Accounts already deactivated through
-MAS enter terminal cleanup without the unpaid-suspension wait. A refund request, pending
-refund or failed refund does not start the grace period.
-
-Suspension retains the account and files. Suspended users may sign into Plan, read/download
-retained files and delete their own Storage files, but cannot message, join rooms or upload.
-Paid recovery before removal starts restores service without restoring old team memberships
-or bypassing storage limits. Login alone does not postpone removal. Permanent removal does
-not purge room history, other participants' copies, or all account and billing records.
-Lifecycle and billing records remain for service administration and reconciliation; no fixed
-expiry is promised for them.
-
-## Product principle
-
-Each component owns one kind of state and uses the upstream system that owns the underlying
-fact. Clients report success only after required work completes. Physical deletion, redaction,
-cleanup and recovery failures stay visible and retryable. The Storage SDK owns Storage behavior;
-the Web interface and CLI present its results without substituting successful outcomes.
+- No trial plans and no custom 14-day TeleCrypt billing grace beyond Dodo's built-in payment recovery window.
+- Unpaid accounts without paid ownership or mutual paid team membership are `billing_locked` after 48 hours and eligible for permanent removal after 90 days continuously locked.
+- Both Stage and Production remain on Dodo TEST until owner LIVE cutover.

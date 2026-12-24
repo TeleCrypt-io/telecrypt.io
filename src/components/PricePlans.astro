@@ -3,11 +3,19 @@ import { planUrl } from "@/site-config";
 ---
 
 <div class="plans">
-	<p>Choose a plan for encrypted communication and shared file storage.</p>
-	<p>Plan shows the current prices, storage allowances and team sizes directly from Cashier's catalog.</p>
-	<p><a href={planUrl}>View plans and pricing</a></p>
+	<p>Choose a plan for end-to-end encrypted communication and shared file storage.</p>
+	<ul>
+		<li><strong>Free</strong> — €0 / month · encrypted chat and calls · no media uploads</li>
+		<li><strong>Team</strong> — €25 / month · 5 GB shared storage · up to 3 members</li>
+		<li><strong>Business</strong> — €59 / month · 25 GB shared storage · up to 10 members</li>
+		<li><strong>Business+</strong> — €99 / month · 100 GB shared storage · up to 25 members</li>
+		<li><strong>Max</strong> — €299 / month · 1 TB shared storage · up to 100 members</li>
+	</ul>
+	<p>Only the team owner purchases a subscription. Team members join by mutual consent in Plan.</p>
+	<p><a href={planUrl}>Open Plan &amp; Billing</a></p>
 </div>
 
 <style>
 	.plans { max-width: 60ch; margin-inline: auto; text-align: center; }
+	.plans ul { list-style: none; padding: 0; margin: 1.5rem 0; display: grid; gap: 0.6rem; }
 </style>

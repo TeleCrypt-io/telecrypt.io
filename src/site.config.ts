@@ -2,7 +2,7 @@
 // input and no stage www variant.
 export const siteUrl = "https://www.telecrypt.io";
 export const llmsUrl = "/llms.txt";
-export const planUrl = "https://backend.telecrypt.io/plan/overview";
+export const planUrl = "https://plan.telecrypt.io";
 
 export const siteConfig = {
 	author: "TeleCrypt.io",
