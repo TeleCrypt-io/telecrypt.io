@@ -37,15 +37,21 @@ header on every request. Do not put the token in a URL, shell history, or log.
    (`dir=b`):
    ```
    from = null
+   seen = set()
    loop:
      GET https://backend.telecrypt.io/_matrix/client/v3/rooms/{roomId}/messages
          ?dir=b&limit=100[&from={from}]
      save response["chunk"]
-     if response["end"] is missing or equals from: stop
+     if response["end"] is missing: stop  # complete history reached
+     if response["end"] == from or response["end"] in seen:
+       fail("incomplete export: pagination token repeated or cycled")
+     seen.add(response["end"])
      from = response["end"]
    ```
    Continue paging even if a page's `chunk` is empty while `end` advances;
-   pagination ends only when the server omits `end` (or stops advancing).
+   normal completion occurs only when the server omits `end`. A repeated or
+   cyclic `end` token indicates an incomplete export and must not be treated
+   as a complete history.
 
 3. Get current room state:
    ```
